@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { SentryModule } from '@sentry/nestjs/setup';
 import { join } from 'path';
 import { APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
@@ -16,6 +17,8 @@ import { RemindersModule } from './reminders/reminders.module';
 
 @Module({
   imports: [
+    // Must be registered first so Sentry can instrument everything else.
+    SentryModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
     // Serves the static frontend (frontend/index.html) directly from the
