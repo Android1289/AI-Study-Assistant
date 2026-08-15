@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Study Desk — AI Study Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1c2541;
+    --ink-soft:#33436e;
+    --paper:#efe9da;
+    --paper-raised:#f8f4ea;
+    --rule:#d6cbae;
+    --gold:#b8862b;
+    --gold-deep:#8f6a1f;
+    --sage:#4b7a63;
+    --sage-bg:#e4ece6;
+    --rust:#a1402f;
+    --rust-bg:#f3e1dc;
+    --shadow: 0 1px 0 rgba(28,37,65,.08), 0 8px 20px -12px rgba(28,37,65,.35);
+    --radius: 3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--ink);
+    background-image:
+      radial-gradient(1200px 500px at 10% -10%, rgba(184,134,43,.18), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(75,122,99,.12), transparent 55%);
+    color:var(--ink);
+    font-family:'Source Sans 3', system-ui, sans-serif;
+    min-height:100vh;
+  }
+  h1,h2,h3,.display{font-family:'Fraunces', serif;}
+  .mono{font-family:'JetBrains Mono', monospace;}
+
+  a{color:inherit;}
+
+  /* ===== Top bar ===== */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 28px;color:var(--paper-raised);
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;}
+  .brand .mark{
+    width:30px;height:30px;border:1.5px solid var(--gold);border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif;font-weight:700;color:var(--gold);font-size:15px;
+  }
+  .brand .title{font-size:20px;font-weight:600;letter-spacing:.2px;}
+  .brand .subtitle{font-size:12px;color:#c7cbdb;font-family:'JetBrains Mono',monospace;letter-spacing:.4px;}
+
+  .conn{display:flex;align-items:center;gap:10px;font-size:12px;color:#c7cbdb;}
+  .conn input{
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+    color:#f2f0e6;padding:6px 10px;border-radius:var(--radius);font-family:'JetBrains Mono',monospace;
+    font-size:12px;width:220px;
+  }
+  .conn input:focus{outline:1px solid var(--gold);}
+  .dot{width:8px;height:8px;border-radius:50%;background:#8a8f9e;flex:none;}
+  .dot.ok{background:var(--sage);box-shadow:0 0 0 3px var(--sage-bg);}
+  .dot.bad{background:var(--rust);box-shadow:0 0 0 3px var(--rust-bg);}
+
+  /* ===== Layout ===== */
+  .desk{
+    max-width:1180px;margin:0 auto;padding:6px 28px 60px;
+    display:grid;grid-template-columns:210px 1fr;gap:0;
+  }
+  @media (max-width: 860px){ .desk{grid-template-columns:1fr;} .tabs{flex-direction:row;overflow-x:auto;} }
+
+  /* ===== Tabs (folder-index style) ===== */
+  .tabs{display:flex;flex-direction:column;gap:6px;padding-top:26px;padding-right:14px;}
+  .tab{
+    background:rgba(239,233,218,.92);
+    color:var(--ink-soft);
+    border:none;
+    text-align:left;
+    padding:12px 14px;
+    font-family:'Source Sans 3',sans-serif;
+    font-weight:600;font-size:13.5px;letter-spacing:.2px;
+    cursor:pointer;
+    border-radius:var(--radius) 0 0 var(--radius);
+    position:relative;
+    display:flex;align-items:center;gap:10px;
+    opacity:.72;
+    transition:opacity .15s ease, transform .15s ease;
+  }
+  .tab .idx{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--gold-deep);}
+  .tab:hover{opacity:.92;}
+  .tab.active{
+    background:var(--paper-raised);
+    opacity:1;
+    box-shadow:var(--shadow);
+    transform:translateX(-2px);
+  }
+  .tab.active::after{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;background:var(--gold);
+  }
+
+  /* ===== Page (paper) ===== */
+  .page{
+    background:var(--paper-raised);
+    border-radius:0 var(--radius) var(--radius) var(--radius);
+    box-shadow:var(--shadow);
+    padding:32px 36px 36px;
+    min-height:520px;
+    background-image: repeating-linear-gradient(rgba(214,203,174,0) 0 27px, rgba(214,203,174,.5) 27px 28px);
+    background-position: 0 78px;
+  }
+  .page-head{margin-bottom:22px;padding-bottom:0;}
+  .page-head h2{font-size:26px;margin:0 0 4px;color:var(--ink);font-weight:600;}
+  .page-head p{margin:0;color:#5c6786;font-size:14px;max-width:60ch;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr;}}
+
+  label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:14px 0 5px;letter-spacing:.2px;text-transform:uppercase;}
+  label:first-child{margin-top:0;}
+  input[type=text], input[type=email], input[type=number], input[type=date], select, textarea{
+    width:100%;padding:9px 11px;border:1px solid var(--rule);border-radius:var(--radius);
+    background:#fffdf8;font-family:'Source Sans 3',sans-serif;font-size:14px;color:var(--ink);
+  }
+  input:focus, select:focus, textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,134,43,.15);}
+  textarea{resize:vertical;min-height:80px;font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+  .hint{font-size:11.5px;color:#8a8fa3;margin-top:4px;}
+
+  .btn{
+    appearance:none;border:none;cursor:pointer;
+    background:var(--ink);color:#f4efe2;
+    padding:10px 18px;font-size:13.5px;font-weight:600;letter-spacing:.2px;
+    border-radius:var(--radius);font-family:'Source Sans 3',sans-serif;
+    display:inline-flex;align-items:center;gap:8px;
+    transition:transform .1s ease, background .15s ease;
+  }
+  .btn:hover{background:var(--ink-soft);}
+  .btn:active{transform:translateY(1px);}
+  .btn.gold{background:var(--gold);color:#2a1e05;}
+  .btn.gold:hover{background:var(--gold-deep);color:#fff;}
+  .btn.ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--rule);}
+  .btn.ghost:hover{border-color:var(--ink-soft);}
+  .btn.sm{padding:6px 12px;font-size:12px;}
+  .btn:disabled{opacity:.55;cursor:default;}
+  .btn .spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(244,239,226,.4);border-top-color:#f4efe2;animation:sp .7s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+
+  .actions{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+
+  .banner{margin-top:16px;padding:10px 14px;border-radius:var(--radius);font-size:13px;display:none;}
+  .banner.show{display:block;}
+  .banner.err{background:var(--rust-bg);color:var(--rust);border:1px solid rgba(161,64,47,.25);}
+  .banner.ok{background:var(--sage-bg);color:var(--sage);border:1px solid rgba(75,122,99,.25);}
+
+  .results{margin-top:26px;}
+  .divider{border:none;border-top:1px dashed var(--rule);margin:26px 0;}
+
+  /* Study plan */
+  .day-block{margin-bottom:18px;}
+  .day-block h3{font-size:16px;margin:0 0 8px;color:var(--ink);display:flex;align-items:center;gap:8px;}
+  .task-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 12px;background:#fffdf8;border:1px solid var(--rule);border-radius:var(--radius);
+    margin-bottom:6px;font-size:13.5px;
+  }
+  .task-row .t-name{display:flex;flex-direction:column;}
+  .task-row .t-name b{font-weight:600;}
+  .task-row .t-name span{font-size:12px;color:#7c8299;}
+  .badge{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:3px 8px;border-radius:20px;font-family:'JetBrains Mono',monospace;}
+  .badge.high{background:var(--rust-bg);color:var(--rust);}
+  .badge.medium{background:#fbeecb;color:var(--gold-deep);}
+  .badge.low{background:var(--sage-bg);color:var(--sage);}
+  .mins{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-soft);white-space:nowrap;}
+  .focusnote{margin-top:14px;padding:14px 16px;background:#fbf4e2;border-left:3px solid var(--gold);font-style:italic;font-size:13.5px;color:var(--ink-soft);border-radius:0 var(--radius) var(--radius) 0;}
+
+  /* Teach */
+  ul.clean{margin:0;padding-left:18px;}
+  ul.clean li{margin-bottom:6px;font-size:14px;}
+  .example-box{background:#fffdf8;border:1px solid var(--rule);padding:14px 16px;border-radius:var(--radius);font-size:13.5px;margin:8px 0 4px;}
+
+  /* Quiz */
+  .qcard{
+    background:#fffdf8;border:1px solid var(--rule);border-radius:var(--radius);
+    padding:16px 18px;margin-bottom:14px;position:relative;
+  }
+  .qcard .qhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
+  .qcard .qnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold-deep);font-weight:600;}
+  .qcard .qtype{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#8a8fa3;font-family:'JetBrains Mono',monospace;}
+  .qcard .qtext{font-size:14.5px;font-weight:600;margin-bottom:10px;}
+  .opt{display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:13.5px;cursor:pointer;}
+  .opt input{width:auto;}
+  .fb{margin-top:10px;padding:9px 12px;border-radius:var(--radius);font-size:13px;display:none;}
+  .fb.show{display:block;}
+  .fb.correct{background:var(--sage-bg);color:var(--sage);}
+  .fb.wrong{background:var(--rust-bg);color:var(--rust);}
+  .score-hero{
+    display:flex;align-items:baseline;gap:14px;padding:18px 20px;background:var(--ink);color:var(--paper-raised);
+    border-radius:var(--radius);margin-bottom:18px;
+  }
+  .score-hero .big{font-family:'Fraunces',serif;font-size:38px;font-weight:700;color:var(--gold);}
+  .score-hero .lbl{font-size:12px;color:#c7cbdb;font-family:'JetBrains Mono',monospace;}
+
+  /* Chat */
+  .chatwrap{display:flex;flex-direction:column;height:460px;background:#fffdf8;border:1px solid var(--rule);border-radius:var(--radius);}
+  .chatlog{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;}
+  .msg{max-width:75%;padding:9px 13px;border-radius:12px;font-size:13.5px;line-height:1.45;}
+  .msg.user{align-self:flex-end;background:var(--ink);color:#f4efe2;border-bottom-right-radius:3px;}
+  .msg.assistant{align-self:flex-start;background:#eee7d5;color:var(--ink);border-bottom-left-radius:3px;}
+  .chatinput{display:flex;gap:8px;padding:12px;border-top:1px solid var(--rule);}
+  .chatinput textarea{min-height:40px;max-height:40px;flex:1;}
+
+  /* Reminders list */
+  .sub-row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fffdf8;border:1px solid var(--rule);border-radius:var(--radius);margin-bottom:6px;font-size:13px;}
+  .sub-row .who{font-weight:600;}
+  .sub-row .email{color:#7c8299;font-family:'JetBrains Mono',monospace;font-size:11.5px;}
+
+  .repeater-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px;}
+  .repeater-row label{margin:0 0 4px;}
+
+  footer.foot{text-align:center;color:#9096a8;font-size:11.5px;padding:24px 0 8px;font-family:'JetBrains Mono',monospace;}
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <span class="mark">S</span>
+      <div>
+        <div class="title">Study Desk</div>
+        <div class="subtitle">frontend for ai-study-assistant</div>
+      </div>
+    </div>
+    <div class="conn">
+      <span id="healthDot" class="dot"></span>
+      <span id="healthText">checking…</span>
+      <input id="apiBase" type="text" value="http://localhost:3000" spellcheck="false" />
+    </div>
+  </div>
+
+  <div class="desk">
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="plan"><span class="idx">01</span> Study Plan</button>
+      <button class="tab" data-tab="teach"><span class="idx">02</span> Teach Me</button>
+      <button class="tab" data-tab="quiz"><span class="idx">03</span> Quiz</button>
+      <button class="tab" data-tab="chat"><span class="idx">04</span> Chat</button>
+      <button class="tab" data-tab="email"><span class="idx">05</span> Email</button>
+      <button class="tab" data-tab="reminders"><span class="idx">06</span> Reminders</button>
+    </nav>
+
+    <main class="page">
+
+      <!-- ===== STUDY PLAN ===== -->
+      <section class="tabpage" id="tab-plan">
+        <div class="page-head">
+          <h2>Personalized study plan</h2>
+          <p>Give it your subjects, exam date, and daily hours — it returns a day-by-day schedule that leans into your weak topics.</p>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>Subjects (comma separated)</label>
+            <input type="text" id="plan-subjects" placeholder="Database Systems, Operating Systems, AI" />
+          </div>
+          <div>
+            <label>Exam date</label>
+            <input type="date" id="plan-examdate" />
+          </div>
+          <div>
+            <label>Hours per day</label>
+            <input type="number" id="plan-hours" min="1" value="3" />
+          </div>
+          <div>
+            <label>Level</label>
+            <select id="plan-level">
+              <option>Beginner</option>
+              <option selected>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+          </div>
+          <div style="grid-column:1/-1;">
+            <label>Weak topics (comma separated, optional)</label>
+            <input type="text" id="plan-weak" placeholder="Normalization, Virtual Memory" />
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn gold" id="plan-submit">Generate plan</button>
+          <button class="btn ghost sm" id="plan-to-email" style="display:none;">Use this plan in Email tab →</button>
+        </div>
+        <div class="banner" id="plan-banner"></div>
+        <div class="results" id="plan-results"></div>
+      </section>
+
+      <!-- ===== TEACH ===== -->
+      <section class="tabpage" id="tab-teach" style="display:none;">
+        <div class="page-head">
+          <h2>Explain a concept</h2>
+          <p>Tutor-style explanation, key points, a worked example, and common mistakes for any topic.</p>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>Subject</label>
+            <input type="text" id="teach-subject" placeholder="Database Systems" />
+          </div>
+          <div>
+            <label>Topic</label>
+            <input type="text" id="teach-topic" placeholder="Normalization" />
+          </div>
+          <div>
+            <label>Level (optional)</label>
+            <select id="teach-level">
+              <option value="">— unspecified —</option>
+              <option>Beginner</option>
+              <option>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn gold" id="teach-submit">Explain it</button>
+        </div>
+        <div class="banner" id="teach-banner"></div>
+        <div class="results" id="teach-results"></div>
+      </section>
+
+      <!-- ===== QUIZ ===== -->
+      <section class="tabpage" id="tab-quiz" style="display:none;">
+        <div class="page-head">
+          <h2>Quiz yourself</h2>
+          <p>Generate a mixed multiple-choice / short-answer quiz, answer it, then have it graded with feedback.</p>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>Subject</label>
+            <input type="text" id="quiz-subject" placeholder="Operating Systems" />
+          </div>
+          <div>
+            <label>Topic</label>
+            <input type="text" id="quiz-topic" placeholder="Virtual Memory" />
+          </div>
+          <div>
+            <label># Questions (1–15)</label>
+            <input type="number" id="quiz-num" min="1" max="15" value="5" />
+          </div>
+          <div>
+            <label>Level (optional)</label>
+            <select id="quiz-level">
+              <option value="">— unspecified —</option>
+              <option>Beginner</option>
+              <option>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn gold" id="quiz-generate">Generate quiz</button>
+        </div>
+        <div class="banner" id="quiz-banner"></div>
+        <div class="results" id="quiz-results"></div>
+      </section>
+
+      <!-- ===== CHAT ===== -->
+      <section class="tabpage" id="tab-chat" style="display:none;">
+        <div class="page-head">
+          <h2>Study companion chat</h2>
+          <p>A conversational chatbot for questions, motivation, or planning help.</p>
+        </div>
+        <div class="chatwrap">
+          <div class="chatlog" id="chat-log"></div>
+          <div class="chatinput">
+            <textarea id="chat-input" placeholder="Ask something…"></textarea>
+            <button class="btn gold" id="chat-send">Send</button>
+          </div>
+        </div>
+        <div class="banner" id="chat-banner"></div>
+      </section>
+
+      <!-- ===== EMAIL ===== -->
+      <section class="tabpage" id="tab-email" style="display:none;">
+        <div class="page-head">
+          <h2>Send an email</h2>
+          <p>Delivered via Resend — study plan, progress report, or a quick reminder.</p>
+        </div>
+
+        <h3 style="margin:0 0 8px;">Study plan</h3>
+        <div class="grid2">
+          <div><label>To</label><input type="email" id="em-plan-to" placeholder="student@example.com" /></div>
+          <div><label>Student name</label><input type="text" id="em-plan-name" placeholder="Ali" /></div>
+        </div>
+        <label>Plan HTML</label>
+        <textarea id="em-plan-html" rows="4" placeholder="&lt;h2&gt;Monday&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;DB — Normalization (60 min)&lt;/li&gt;&lt;/ul&gt;"></textarea>
+        <div class="actions"><button class="btn gold sm" id="em-plan-submit">Email plan</button></div>
+        <div class="banner" id="em-plan-banner"></div>
+
+        <hr class="divider" />
+
+        <h3 style="margin:0 0 8px;">Progress report</h3>
+        <div class="grid2">
+          <div><label>To</label><input type="email" id="em-report-to" placeholder="student@example.com" /></div>
+          <div><label>Student name</label><input type="text" id="em-report-name" placeholder="Ali" /></div>
+          <div><label>Exam date</label><input type="date" id="em-report-date" /></div>
+          <div><label>Hours studied</label><input type="number" id="em-report-hours" min="0" value="12" /></div>
+        </div>
+        <label>Quiz results</label>
+        <div id="em-report-rows"></div>
+        <button class="btn ghost sm" id="em-report-addrow" type="button">+ Add subject</button>
+        <div class="actions"><button class="btn gold sm" id="em-report-submit">Email report</button></div>
+        <div class="banner" id="em-report-banner"></div>
+
+        <hr class="divider" />
+
+        <h3 style="margin:0 0 8px;">Reminder</h3>
+        <div class="grid2">
+          <div><label>To</label><input type="email" id="em-rem-to" placeholder="student@example.com" /></div>
+          <div><label>Student name</label><input type="text" id="em-rem-name" placeholder="Ali" /></div>
+        </div>
+        <label>Today's tasks</label>
+        <input type="text" id="em-rem-tasks" placeholder="DB — Normalization (60 min), OS — Virtual Memory (60 min)" />
+        <div class="actions"><button class="btn gold sm" id="em-rem-submit">Email reminder</button></div>
+        <div class="banner" id="em-rem-banner"></div>
+      </section>
+
+      <!-- ===== REMINDERS ===== -->
+      <section class="tabpage" id="tab-reminders" style="display:none;">
+        <div class="page-head">
+          <h2>Daily reminders</h2>
+          <p>Subscribe an email for a daily task reminder (cron-driven server side), or trigger it manually.</p>
+        </div>
+        <div class="grid2">
+          <div><label>Email</label><input type="email" id="rem-email" placeholder="student@example.com" /></div>
+          <div><label>Student name</label><input type="text" id="rem-name" placeholder="Ali" /></div>
+        </div>
+        <label>Today's tasks</label>
+        <input type="text" id="rem-tasks" placeholder="DB — Normalization (60 min), OS — Virtual Memory (60 min)" />
+        <div class="actions">
+          <button class="btn gold" id="rem-subscribe">Subscribe</button>
+          <button class="btn ghost" id="rem-list">List subscribers</button>
+          <button class="btn ghost" id="rem-sendnow">Send now (all subscribers)</button>
+        </div>
+        <div class="banner" id="rem-banner"></div>
+        <div class="results" id="rem-results"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="foot">study desk · talks to your local NestJS API · nothing is stored beyond this browser tab</footer>
+
+<script>
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+function apiBase(){ return $('#apiBase').value.replace(/\/+$/,''); }
+
+async function api(path, opts={}){
+  const res = await fetch(apiBase() + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  let body = null;
+  try { body = await res.json(); } catch(e) {}
+  if(!res.ok){
+    const msg = (body && (body.message || body.error)) || `Request failed (${res.status})`;
+    throw new Error(Array.isArray(msg) ? msg.join('; ') : msg);
+  }
+  return body;
+}
+
+function banner(id, ok, text){
+  const el = document.getElementById(id);
+  el.className = 'banner show ' + (ok ? 'ok' : 'err');
+  el.textContent = text;
+}
+function clearBanner(id){
+  const el = document.getElementById(id);
+  el.className = 'banner';
+}
+function setBusy(btn, busy, labelBusy, labelIdle){
+  btn.disabled = busy;
+  btn.innerHTML = busy ? `<span class="spin"></span> ${labelBusy}` : labelIdle;
+}
+
+/* ===== tabs ===== */
+$$('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    $$('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    $$('.tabpage').forEach(p=>p.style.display='none');
+    $('#tab-'+tab.dataset.tab).style.display='block';
+  });
+});
+
+/* ===== health check ===== */
+async function checkHealth(){
+  const dot = $('#healthDot'), text = $('#healthText');
+  try{
+    await api('/health');
+    dot.className = 'dot ok'; text.textContent = 'connected';
+  }catch(e){
+    dot.className = 'dot bad'; text.textContent = 'not reachable';
+  }
+}
+checkHealth();
+$('#apiBase').addEventListener('change', checkHealth);
+
+/* =========================================================
+   STUDY PLAN
+   ========================================================= */
+let lastPlanHtml = '';
+
+function renderPlan(result){
+  const el = $('#plan-results');
+  const days = result.plan.map(d => `
+    <div class="day-block">
+      <h3>${escapeHtml(d.day)}</h3>
+      ${d.tasks.map(t => `
+        <div class="task-row">
+          <div class="t-name"><b>${escapeHtml(t.subject)}</b><span>${escapeHtml(t.topic)}</span></div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge ${t.priority}">${t.priority}</span>
+            <span class="mins">${t.minutes} min</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  el.innerHTML = `
+    <div class="hint mono" style="margin-bottom:14px;">
+      ${result.daysUntilExam} day(s) until exam · ${result.totalDailyMinutes} min/day target
+    </div>
+    ${days}
+    <div class="focusnote">${escapeHtml(result.focusNotes)}</div>
+  `;
+
+  // build the same HTML shape the backend's toHtml() produces, for the Email tab
+  lastPlanHtml = result.plan.map(d => `
+    <h3 style="margin-bottom:4px;">${escapeHtml(d.day)}</h3>
+    <ul style="margin-top:0;">
+      ${d.tasks.map(t => `<li>${escapeHtml(t.subject)} — ${escapeHtml(t.topic)} <strong>(${t.minutes} min)</strong> ${t.priority==='high'?'🔥':''}</li>`).join('')}
+    </ul>
+  `).join('') + `<p style="margin-top:12px;"><em>${escapeHtml(result.focusNotes)}</em></p>`;
+
+  $('#plan-to-email').style.display = 'inline-flex';
+}
+
+$('#plan-submit').addEventListener('click', async ()=>{
+  clearBanner('plan-banner');
+  const btn = $('#plan-submit');
+  const subjects = $('#plan-subjects').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const examDate = $('#plan-examdate').value;
+  const hoursPerDay = Number($('#plan-hours').value);
+  const level = $('#plan-level').value;
+  const weakTopics = $('#plan-weak').value.split(',').map(s=>s.trim()).filter(Boolean);
+
+  if(!subjects.length || !examDate || !hoursPerDay){
+    banner('plan-banner', false, 'Please fill in subjects, exam date, and hours per day.');
+    return;
+  }
+  setBusy(btn, true, 'Generating…', 'Generate plan');
+  try{
+    const result = await api('/study-plan', { method:'POST', body: JSON.stringify({
+      subjects, examDate, hoursPerDay, level, weakTopics: weakTopics.length ? weakTopics : undefined
+    })});
+    renderPlan(result);
+  }catch(e){
+    banner('plan-banner', false, e.message);
+  }finally{
+    setBusy(btn, false, '', 'Generate plan');
+  }
+});
+
+$('#plan-to-email').addEventListener('click', ()=>{
+  $('#em-plan-html').value = lastPlanHtml;
+  $('[data-tab="email"]').click();
+});
+
+/* =========================================================
+   TEACH
+   ========================================================= */
+$('#teach-submit').addEventListener('click', async ()=>{
+  clearBanner('teach-banner');
+  const btn = $('#teach-submit');
+  const subject = $('#teach-subject').value.trim();
+  const topic = $('#teach-topic').value.trim();
+  const level = $('#teach-level').value;
+  if(!subject || !topic){
+    banner('teach-banner', false, 'Please fill in subject and topic.');
+    return;
+  }
+  setBusy(btn, true, 'Thinking…', 'Explain it');
+  try{
+    const r = await api('/teach', { method:'POST', body: JSON.stringify({ subject, topic, level: level || undefined })});
+    $('#teach-results').innerHTML = `
+      <h3 style="margin-top:0;">${escapeHtml(r.subject)} — ${escapeHtml(r.topic)}</h3>
+      <p style="font-size:14.5px;line-height:1.6;">${escapeHtml(r.explanation)}</p>
+      <label style="margin-top:16px;">Key points</label>
+      <ul class="clean">${r.keyPoints.map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>
+      <label>Worked example</label>
+      <div class="example-box">${escapeHtml(r.example)}</div>
+      <label>Common mistakes</label>
+      <ul class="clean">${r.commonMistakes.map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>
+    `;
+  }catch(e){
+    banner('teach-banner', false, e.message);
+  }finally{
+    setBusy(btn, false, '', 'Explain it');
+  }
+});
+
+/* =========================================================
+   QUIZ
+   ========================================================= */
+let currentQuiz = null; // { subject, topic, questions }
+
+function renderQuiz(quiz){
+  currentQuiz = quiz;
+  const el = $('#quiz-results');
+  el.innerHTML = `
+    <div id="quiz-cards">
+      ${quiz.questions.map((q,i)=>`
+        <div class="qcard" data-qid="${q.id}">
+          <div class="qhead">
+            <span class="qnum">Q${i+1} / ${quiz.questions.length}</span>
+            <span class="qtype">${q.type === 'mcq' ? 'multiple choice' : 'short answer'}</span>
+          </div>
+          <div class="qtext">${escapeHtml(q.question)}</div>
+          ${q.type === 'mcq'
+            ? (q.options||[]).map((o,oi)=>`
+                <label class="opt">
+                  <input type="radio" name="q_${q.id}" value="${escapeAttr(o)}" />
+                  ${escapeHtml(o)}
+                </label>
+              `).join('')
+            : `<textarea rows="2" data-answer-for="${q.id}" placeholder="Your answer…"></textarea>`
+          }
+          <div class="fb" id="fb-${q.id}"></div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="actions">
+      <button class="btn gold" id="quiz-submit">Submit answers</button>
+    </div>
+  `;
+  $('#quiz-submit').addEventListener('click', submitQuiz);
+}
+
+$('#quiz-generate').addEventListener('click', async ()=>{
+  clearBanner('quiz-banner');
+  const btn = $('#quiz-generate');
+  const subject = $('#quiz-subject').value.trim();
+  const topic = $('#quiz-topic').value.trim();
+  const numQuestions = Number($('#quiz-num').value);
+  const level = $('#quiz-level').value;
+  if(!subject || !topic || !numQuestions){
+    banner('quiz-banner', false, 'Please fill in subject, topic, and number of questions.');
+    return;
+  }
+  setBusy(btn, true, 'Writing questions…', 'Generate quiz');
+  try{
+    const quiz = await api('/quiz', { method:'POST', body: JSON.stringify({ subject, topic, numQuestions, level: level || undefined })});
+    renderQuiz(quiz);
+  }catch(e){
+    banner('quiz-banner', false, e.message);
+  }finally{
+    setBusy(btn, false, '', 'Generate quiz');
+  }
+});
+
+async function submitQuiz(){
+  clearBanner('quiz-banner');
+  const btn = $('#quiz-submit');
+  const studentAnswers = currentQuiz.questions.map(q=>{
+    let answer = '';
+    if(q.type === 'mcq'){
+      const checked = $(`input[name="q_${q.id}"]:checked`);
+      answer = checked ? checked.value : '';
+    }else{
+      const ta = $(`[data-answer-for="${q.id}"]`);
+      answer = ta ? ta.value : '';
+    }
+    return { questionId: q.id, answer };
+  });
+
+  setBusy(btn, true, 'Grading…', 'Submit answers');
+  try{
+    const evalResult = await api('/quiz/evaluate', { method:'POST', body: JSON.stringify({
+      subject: currentQuiz.subject,
+      questions: currentQuiz.questions,
+      studentAnswers,
+    })});
+    renderEvaluation(evalResult);
+  }catch(e){
+    banner('quiz-banner', false, e.message);
+  }finally{
+    setBusy(btn, false, '', 'Submit answers');
+  }
+}
+
+function renderEvaluation(result){
+  const feedbackMap = {};
+  result.breakdown.forEach(b => feedbackMap[b.questionId] = b);
+
+  const hero = document.createElement('div');
+  hero.className = 'score-hero';
+  hero.innerHTML = `
+    <div class="big">${result.percentage}%</div>
+    <div>
+      <div class="lbl">SCORE ${result.score} / ${result.total}</div>
+      <div style="font-size:13px;color:#f2f0e6;margin-top:4px;max-width:44ch;">${escapeHtml(result.overallFeedback)}</div>
+    </div>
+  `;
+  $('#quiz-results').prepend(hero);
+
+  result.breakdown.forEach(b=>{
+    const fb = document.getElementById('fb-'+b.questionId);
+    if(!fb) return;
+    fb.className = 'fb show ' + (b.correct ? 'correct' : 'wrong');
+    fb.textContent = (b.correct ? '✓ ' : '✗ ') + b.feedback;
+  });
+
+  $('#quiz-submit').disabled = true;
+  $$('#quiz-cards input, #quiz-cards textarea').forEach(i=>i.disabled = true);
+}
+
+/* =========================================================
+   CHAT
+   ========================================================= */
+let chatHistory = [];
+
+function appendMsg(role, content){
+  const log = $('#chat-log');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = content;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendChat(){
+  clearBanner('chat-banner');
+  const input = $('#chat-input');
+  const message = input.value.trim();
+  if(!message) return;
+  appendMsg('user', message);
+  input.value = '';
+  const btn = $('#chat-send');
+  setBusy(btn, true, '…', 'Send');
+  try{
+    const r = await api('/chat', { method:'POST', body: JSON.stringify({ message, history: chatHistory })});
+    chatHistory.push({ role:'user', content: message });
+    chatHistory.push({ role:'assistant', content: r.reply });
+    appendMsg('assistant', r.reply);
+  }catch(e){
+    banner('chat-banner', false, e.message);
+  }finally{
+    setBusy(btn, false, '', 'Send');
+  }
+}
+$('#chat-send').addEventListener('click', sendChat);
+$('#chat-input').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); }
+});
+
+/* =========================================================
+   EMAIL
+   ========================================================= */
+$('#em-plan-submit').addEventListener('click', async ()=>{
+  clearBanner('em-plan-banner');
+  const btn = $('#em-plan-submit');
+  const to = $('#em-plan-to').value.trim();
+  const studentName = $('#em-plan-name').value.trim();
+  const planHtml = $('#em-plan-html').value.trim();
+  if(!to || !studentName || !planHtml){ banner('em-plan-banner', false, 'Fill in all fields.'); return; }
+  setBusy(btn, true, 'Sending…', 'Email plan');
+  try{
+    await api('/email/study-plan', { method:'POST', body: JSON.stringify({ to, studentName, planHtml })});
+    banner('em-plan-banner', true, 'Plan emailed.');
+  }catch(e){ banner('em-plan-banner', false, e.message); }
+  finally{ setBusy(btn, false, '', 'Email plan'); }
+});
+
+function addReportRow(subject='', score='', total=''){
+  const wrap = document.createElement('div');
+  wrap.className = 'repeater-row';
+  wrap.innerHTML = `
+    <div><label>Subject</label><input type="text" class="rr-subject" value="${escapeAttr(subject)}" placeholder="Operating Systems" /></div>
+    <div><label>Score</label><input type="number" class="rr-score" value="${escapeAttr(score)}" min="0" /></div>
+    <div><label>Total</label><input type="number" class="rr-total" value="${escapeAttr(total)}" min="0" /></div>
+    <button class="btn ghost sm" type="button">✕</button>
+  `;
+  wrap.querySelector('button').addEventListener('click', ()=>wrap.remove());
+  $('#em-report-rows').appendChild(wrap);
+}
+addReportRow('Database Systems', 8, 10);
+addReportRow('Operating Systems', 6, 10);
+$('#em-report-addrow').addEventListener('click', ()=>addReportRow());
+
+$('#em-report-submit').addEventListener('click', async ()=>{
+  clearBanner('em-report-banner');
+  const btn = $('#em-report-submit');
+  const to = $('#em-report-to').value.trim();
+  const studentName = $('#em-report-name').value.trim();
+  const examDate = $('#em-report-date').value;
+  const hoursStudied = Number($('#em-report-hours').value);
+  const quizResults = $$('#em-report-rows .repeater-row').map(row=>({
+    subject: row.querySelector('.rr-subject').value.trim(),
+    score: Number(row.querySelector('.rr-score').value),
+    total: Number(row.querySelector('.rr-total').value),
+  })).filter(r=>r.subject);
+
+  if(!to || !studentName || !examDate || !quizResults.length){ banner('em-report-banner', false, 'Fill in all fields and at least one subject row.'); return; }
+  setBusy(btn, true, 'Sending…', 'Email report');
+  try{
+    await api('/email/report', { method:'POST', body: JSON.stringify({ to, studentName, examDate, hoursStudied, quizResults })});
+    banner('em-report-banner', true, 'Report emailed.');
+  }catch(e){ banner('em-report-banner', false, e.message); }
+  finally{ setBusy(btn, false, '', 'Email report'); }
+});
+
+$('#em-rem-submit').addEventListener('click', async ()=>{
+  clearBanner('em-rem-banner');
+  const btn = $('#em-rem-submit');
+  const to = $('#em-rem-to').value.trim();
+  const studentName = $('#em-rem-name').value.trim();
+  const todaysTasks = $('#em-rem-tasks').value.trim();
+  if(!to || !studentName || !todaysTasks){ banner('em-rem-banner', false, 'Fill in all fields.'); return; }
+  setBusy(btn, true, 'Sending…', 'Email reminder');
+  try{
+    await api('/email/reminder', { method:'POST', body: JSON.stringify({ to, studentName, todaysTasks })});
+    banner('em-rem-banner', true, 'Reminder emailed.');
+  }catch(e){ banner('em-rem-banner', false, e.message); }
+  finally{ setBusy(btn, false, '', 'Email reminder'); }
+});
+
+/* =========================================================
+   REMINDERS
+   ========================================================= */
+$('#rem-subscribe').addEventListener('click', async ()=>{
+  clearBanner('rem-banner');
+  const btn = $('#rem-subscribe');
+  const email = $('#rem-email').value.trim();
+  const studentName = $('#rem-name').value.trim();
+  const todaysTasks = $('#rem-tasks').value.trim();
+  if(!email || !studentName || !todaysTasks){ banner('rem-banner', false, 'Fill in all fields.'); return; }
+  setBusy(btn, true, 'Subscribing…', 'Subscribe');
+  try{
+    await api('/reminders/subscribe', { method:'POST', body: JSON.stringify({ email, studentName, todaysTasks })});
+    banner('rem-banner', true, 'Subscribed.');
+  }catch(e){ banner('rem-banner', false, e.message); }
+  finally{ setBusy(btn, false, '', 'Subscribe'); }
+});
+
+async function loadSubscribers(){
+  clearBanner('rem-banner');
+  try{
+    const list = await api('/reminders/subscribers');
+    const arr = Array.isArray(list) ? list : (list.subscribers || []);
+    $('#rem-results').innerHTML = arr.length ? arr.map(s=>`
+      <div class="sub-row">
+        <div><div class="who">${escapeHtml(s.studentName||'')}</div><div class="email">${escapeHtml(s.email||'')}</div></div>
+        <button class="btn ghost sm" data-unsub="${escapeAttr(s.email||'')}">Unsubscribe</button>
+      </div>
+    `).join('') : '<p class="hint">No subscribers yet.</p>';
+    $$('[data-unsub]').forEach(b=>b.addEventListener('click', async ()=>{
+      try{
+        await api('/reminders/subscribe/' + encodeURIComponent(b.dataset.unsub), { method:'DELETE' });
+        loadSubscribers();
+      }catch(e){ banner('rem-banner', false, e.message); }
+    }));
+  }catch(e){
+    banner('rem-banner', false, e.message);
+  }
+}
+$('#rem-list').addEventListener('click', loadSubscribers);
+
+$('#rem-sendnow').addEventListener('click', async ()=>{
+  clearBanner('rem-banner');
+  const btn = $('#rem-sendnow');
+  setBusy(btn, true, 'Sending…', 'Send now (all subscribers)');
+  try{
+    const r = await api('/reminders/send-now', { method:'POST' });
+    banner('rem-banner', true, 'Reminders triggered: ' + JSON.stringify(r));
+  }catch(e){ banner('rem-banner', false, e.message); }
+  finally{ setBusy(btn, false, '', 'Send now (all subscribers)'); }
+});
+
+/* ===== utils ===== */
+function escapeHtml(str){
+  return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function escapeAttr(str){ return escapeHtml(str); }
+</script>
+</body>
+</html>
